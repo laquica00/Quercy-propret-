@@ -2,6 +2,7 @@ import {
   detectPointageAnomalies,
   ENTITIES,
   addDays,
+  anomalyTypeLabel,
   dayKey,
   findConflicts,
   parseRecordInput,
@@ -137,6 +138,110 @@ export const cleaningRouter = createTRPCRouter({
           .filter((i) => !["cancelled", "done"].includes(i.status))
           .map((i) => ({ ...i, agentId: i.agentId })),
       ),
+    };
+  }),
+
+  /**
+   * Vue d'accueil d'une semaine : passages par étape, liste par jour, répartition par
+   * client et anomalies ouvertes (ces dernières seulement pour les responsables).
+   */
+  overview: orgProcedure.input(z.object({ week: dayInput })).query(async ({ ctx, input }) => {
+    const { scopeWhere } = await entityContext(ctx, "intervention", "view");
+    const monday = weekStart(new Date(`${input.week}T00:00:00.000Z`));
+    const sunday = addDays(monday, 6);
+    const rows = await ctx.db.intervention.findMany({
+      where: { date: { gte: monday, lte: sunday }, ...scopeWhere },
+      select: {
+        id: true,
+        title: true,
+        date: true,
+        startTime: true,
+        durationMinutes: true,
+        status: true,
+        invoiceId: true,
+        site: { select: { name: true, city: true } },
+        company: { select: { id: true, name: true } },
+        owner: { select: { name: true } },
+        replacementAgent: { select: { name: true } },
+      },
+      orderBy: [{ date: "asc" }, { startTime: "asc" }],
+    });
+
+    const count = (statuses: string[]) => rows.filter((r) => statuses.includes(r.status)).length;
+    const active = rows.filter((r) => r.status !== "cancelled");
+    const today = utcDay(new Date());
+    const due = active.filter((r) => r.date < today || r.status === "done");
+    const done = count(["done"]);
+
+    // Répartition des passages par client : les 5 premiers, le reste regroupé.
+    const perClient = new Map<string, { name: string; count: number }>();
+    for (const r of active) {
+      const key = r.company?.id ?? "";
+      const entry = perClient.get(key) ?? { name: r.company?.name ?? "Sans client", count: 0 };
+      entry.count += 1;
+      perClient.set(key, entry);
+    }
+    const sorted = [...perClient.values()].sort((a, b) => b.count - a.count);
+    const clients = sorted.slice(0, 5);
+    const rest = sorted.slice(5).reduce((sum, c) => sum + c.count, 0);
+    if (rest > 0) clients.push({ name: "Autres clients", count: rest });
+
+    const manager = isCleaningManager(ctx);
+    const anomalies = manager
+      ? await ctx.db.anomaly.findMany({
+          where: { status: { in: ["reported", "validated", "in_progress"] } },
+          select: {
+            id: true,
+            type: true,
+            severity: true,
+            status: true,
+            reportedAt: true,
+            site: { select: { name: true } },
+          },
+          orderBy: { reportedAt: "desc" },
+          take: 50,
+        })
+      : [];
+    const severityRank: Record<string, number> = { critical: 0, high: 1, normal: 2, low: 3 };
+    anomalies.sort((a, b) => (severityRank[a.severity] ?? 9) - (severityRank[b.severity] ?? 9));
+
+    return {
+      weekStart: dayKey(monday),
+      days: Array.from({ length: 7 }, (_, i) => dayKey(addDays(monday, i))),
+      total: active.length,
+      stages: {
+        planned: count(["planned", "rescheduled"]),
+        inProgress: count(["in_progress"]),
+        done,
+        toHandle: count(["missed", "access_impossible", "to_rework"]),
+        invoiced: rows.filter((r) => r.status === "done" && r.invoiceId).length,
+      },
+      // Part des passages déjà échus effectivement réalisés.
+      completionRate: due.length ? Math.round((done / due.length) * 100) : null,
+      plannedMinutes: active.reduce((sum, r) => sum + (r.durationMinutes ?? 0), 0),
+      interventions: rows.map((r) => ({
+        id: r.id,
+        title: r.title,
+        day: dayKey(r.date),
+        startTime: r.startTime,
+        durationMinutes: r.durationMinutes,
+        status: r.status,
+        agentName: r.replacementAgent?.name ?? r.owner?.name ?? null,
+        siteName: r.site?.name ?? null,
+        city: r.site?.city ?? null,
+        companyName: r.company?.name ?? null,
+      })),
+      clients,
+      manager,
+      openAnomalies: anomalies.length,
+      anomalies: anomalies.slice(0, 4).map((a) => ({
+        id: a.id,
+        typeLabel: anomalyTypeLabel(a.type),
+        severity: a.severity,
+        status: a.status,
+        reportedAt: a.reportedAt,
+        siteName: a.site?.name ?? null,
+      })),
     };
   }),
 

@@ -1,6 +1,8 @@
+import { can } from "@quercy/core";
 import type { Metadata } from "next";
 
 import { DashboardGrid } from "@/components/dashboard/dashboard-grid";
+import { CleaningOverview } from "@/components/home/cleaning-overview";
 import { GettingStartedCard } from "@/components/home/getting-started";
 import { requireWorkspaceContext } from "@/lib/workspace";
 import { gettingStarted } from "@/server/getting-started";
@@ -35,9 +37,12 @@ export default async function HomePage() {
     timeZone: timezone,
   }).format(now);
   const firstName = user.name.split(" ")[0] ?? user.name;
+  // Vue « propreté » en tête d'accueil quand le module est actif et consultable.
+  const cleaning =
+    organization.modules.includes("cleaning") && can(role.permissions, "cleaning", "view");
 
   return (
-    <div className="mx-auto w-full max-w-[2400px] space-y-6 px-8 py-8">
+    <div className="mx-auto w-full max-w-[2400px] space-y-6 px-4 py-6 sm:px-8 sm:py-8">
       <header className="space-y-1">
         <p className="text-sm text-muted-foreground first-letter:uppercase">
           {today} · {organization.name}
@@ -47,6 +52,10 @@ export default async function HomePage() {
         </h1>
       </header>
       {start ? <GettingStartedCard organizationId={organization.id} data={start} /> : null}
+      {cleaning ? <CleaningOverview /> : null}
+      {cleaning ? (
+        <h2 className="pt-2 text-lg font-semibold tracking-tight">Mes indicateurs</h2>
+      ) : null}
       <DashboardGrid />
     </div>
   );
