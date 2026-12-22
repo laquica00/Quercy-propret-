@@ -1,5 +1,18 @@
 # Changelog
 
+## [Non publié] — Accueil qui dit quoi faire
+
+### Ajouté
+
+- **À faire maintenant** (responsables) : passages confiés à un agent absent, arrivées non
+  pointées (20 minutes de tolérance), passages sans agent sous 7 jours, chevauchements
+  d'horaires, absences à valider, passages passés sans pointage, factures en retard, clients à
+  facturer pour le mois écoulé, contrats à renouveler. Chaque ligne ouvre la bonne page.
+- **L'équipe aujourd'hui** : frise horaire par agent, avec l'heure actuelle, les retards et les
+  passages qui se chevauchent. Mise à jour chaque minute.
+- **Semaine en cours** : chiffres, étapes, passages du jour, prochain passage, anomalies et
+  répartition par client.
+
 ## [1.18.0] — 2026-11-09 — Surveillance de la plateforme et statistiques des sites
 
 ### Ajouté

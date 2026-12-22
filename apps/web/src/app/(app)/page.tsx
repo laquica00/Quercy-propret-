@@ -1,8 +1,9 @@
-import { can } from "@quercy/core";
+import { can, grantedScope } from "@quercy/core";
 import type { Metadata } from "next";
 
 import { DashboardGrid } from "@/components/dashboard/dashboard-grid";
 import { CleaningOverview } from "@/components/home/cleaning-overview";
+import { CleaningToday } from "@/components/home/cleaning-today";
 import { GettingStartedCard } from "@/components/home/getting-started";
 import { requireWorkspaceContext } from "@/lib/workspace";
 import { gettingStarted } from "@/server/getting-started";
@@ -41,6 +42,9 @@ export default async function HomePage() {
   const cleaning =
     organization.modules.includes("cleaning") && can(role.permissions, "cleaning", "view");
 
+  const updateScope = grantedScope(role.permissions, "cleaning", "update");
+  const isManager = updateScope === "all" || updateScope === "team";
+
   return (
     <div className="mx-auto w-full max-w-[2400px] space-y-6 px-4 py-6 sm:px-8 sm:py-8">
       <header className="space-y-1">
@@ -52,6 +56,7 @@ export default async function HomePage() {
         </h1>
       </header>
       {start ? <GettingStartedCard organizationId={organization.id} data={start} /> : null}
+      {cleaning && isManager ? <CleaningToday /> : null}
       {cleaning ? <CleaningOverview /> : null}
       {cleaning ? (
         <h2 className="pt-2 text-lg font-semibold tracking-tight">Mes indicateurs</h2>

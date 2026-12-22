@@ -486,9 +486,7 @@ export function CleaningOverview() {
                           </span>
                           <span className="hidden sm:block">
                             {past && item.status === "planned" ? (
-                              <Chip tone="neutral" dot={false}>
-                                Passé
-                              </Chip>
+                              <Chip tone="warning">À pointer</Chip>
                             ) : (
                               <Chip tone={(status?.tone as Tone | undefined) ?? "neutral"}>
                                 {status?.label ?? item.status}

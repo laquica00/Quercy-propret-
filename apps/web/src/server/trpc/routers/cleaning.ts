@@ -18,6 +18,7 @@ import { afterRecordChange } from "../../records/after-change";
 import { type RecordsCtx, entityContext } from "../../records/context";
 import { applyBusinessRules } from "../../records/hooks";
 import { cleaningHours, workspaceAgents } from "../../cleaning/hours";
+import { cleaningToday } from "../../cleaning/today";
 import { isCleaningManager, visibleSiteInfos } from "./sites";
 import { authorize, createTRPCRouter, orgProcedure, recordAudit } from "../init";
 
@@ -244,6 +245,11 @@ export const cleaningRouter = createTRPCRouter({
       })),
     };
   }),
+
+  /** À faire maintenant et équipe du jour : responsables seulement (null pour les autres). */
+  today: orgProcedure.query(async ({ ctx }) =>
+    isCleaningManager(ctx) ? cleaningToday(ctx) : null,
+  ),
 
   /** Crée tout de suite les interventions des contrats en cours (3 semaines d'avance). */
   generate: orgProcedure.mutation(async ({ ctx }) => {
